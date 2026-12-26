@@ -18,7 +18,7 @@ const saw = (account: Account, p: Partial<PullRequest> = {}, v: Partial<Sighting
 
 describe('remote addresses', () => {
   it('reads the usual forms', () => {
-    for (const u of ['https://github.com/ana/blog.git', 'https://ana@github.com/ana/blog', 'git@github.com:ana/blog.git', 'ssh://git@github.com:22/ana/blog.git', 'ssh://git@ssh.github.com:443/ana/blog.git']) expect(parseRemote(u)?.repo).toEqual({ host: 'github.com', owner: 'ana', name: 'blog' });
+    for (const u of ['https://github.com/ana/blog.git', 'https://ana@github.com/ana/blog', 'git@github.com:ana/blog.git', 'ssh://git@github.com:22/ana/blog.git']) expect(parseRemote(u)?.repo).toEqual({ host: 'github.com', owner: 'ana', name: 'blog' });
   });
   it('refuses paths, options and other shapes', () => {
     for (const u of ['/srv/git/blog.git', 'C:\\work\\blog', 'git@-oProxyCommand=x:ana/blog', 'https://github.com/ana', 'https://github.com/ana/../blog', '']) expect(parseRemote(u)).toBeUndefined();
@@ -27,6 +27,7 @@ describe('remote addresses', () => {
     const hosts: Record<string, string> = { 'github-work': 'github.com', gl: 'gitlab.com' };
     const look = async (h: string) => hosts[h];
     expect(await hostedRepo('git@github-work:ana/blog.git', look)).toEqual({ host: 'github.com', owner: 'ana', name: 'blog' });
+    expect(await hostedRepo('ssh://git@ssh.github.com:443/ana/blog.git', look)).toEqual({ host: 'github.com', owner: 'ana', name: 'blog' });
     expect(await hostedRepo('git@gl:ana/team/blog.git', look)).toEqual({ host: 'gitlab.com', owner: 'ana/team', name: 'blog' });
     expect(await hostedRepo('https://github.com/ana/team/blog', look)).toBeUndefined();
     expect(await hostedRepo('https://git.example.com/ana/blog', look)).toBeUndefined();
