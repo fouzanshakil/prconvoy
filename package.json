@@ -2,7 +2,7 @@
   "name": "prconvoy",
   "displayName": "PRConvoy",
   "description": "One pull request queue for all your accounts. Open, review and merge across repos on GitHub, GitLab, Bitbucket and more, each under the right account.",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "publisher": "fouzanshakil",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -330,6 +330,7 @@
     "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.28.2",
     "lowlight": "^3.3.0",
+    "ovsx": "^1.5.0",
     "typescript": "^5.6.0",
     "vitest": "^5.1.2"
   },

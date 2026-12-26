@@ -2,7 +2,7 @@ import { promises as fs } from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { AZURE, BITBUCKET, CODEBERG, GITEA, GITHUB, GITLAB, type HostKind, hostName, isExperimental, isPublic, kindOf, labelOf, prLabel, who } from './core/hosts';
-import { branchesLabel, METHOD_LABEL } from './core/words';
+import { branchesLabel, METHOD_LABEL, withoutEmails } from './core/words';
 import { findRepoRoots, forgetSshHosts, readRepo, remoteBranches } from './core/git';
 import { suggestText } from './core/compose';
 import { projectOf } from './core/projects';
@@ -61,7 +61,7 @@ export class App implements vscode.Disposable {
 
   constructor(private readonly context: vscode.ExtensionContext, apiUrl?: string) {
     this.memory = new Memory(context.globalState);
-    this.accounts = new Accounts(context.secrets, { baseUrl: apiUrl, log: (l) => this.log.appendLine(`${new Date().toISOString()} ${l}`), onPartial: (m) => this.notices.add(m) });
+    this.accounts = new Accounts(context.secrets, { baseUrl: apiUrl, log: (l) => this.log.appendLine(`${new Date().toISOString()} ${withoutEmails(l)}`), onPartial: (m) => this.notices.add(m) });
     this.queueView = vscode.window.createTreeView('prconvoy.queue', { treeDataProvider: this.queueTree });
     this.status.command = 'prconvoy.openPanel';
     this.subs.push(
@@ -236,7 +236,7 @@ export class App implements vscode.Disposable {
         const gh = await this.accounts.client(account);
         const [base, head] = await Promise.all([repoAccess(gh, repo.base), repoAccess(gh, repo.head)]);
         return base && head ? { account, canPush: head.canPush } : undefined;
-      } catch (e) { this.log.appendLine(`${account.login}: ${(e as Error).message}`); return undefined; }
+      } catch (e) { this.log.appendLine(withoutEmails(`${account.login}: ${(e as Error).message}`)); return undefined; }
     }));
     return all.filter((r) => r !== undefined);
   }

@@ -16,10 +16,31 @@ on:
         type: boolean
         default: true
 
+permissions:
+  contents: read
+
 jobs:
-  publish:
+  # Runs everything that needs the full set of developer packages, with no right to publish.
+  build:
     # Only main is released.
     if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - run: npx vsce package --no-dependencies
+      - uses: actions/upload-artifact@v4
+        with: { name: vsix, path: 'prconvoy-*.vsix', if-no-files-found: error }
+
+  # The two stores are separate, so each can go live on its own, and neither can use the other's access.
+  marketplace:
+    name: VS Code Marketplace (Trusted Publishing)
+    needs: build
+    if: inputs.marketplace
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -27,24 +48,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run build
-      - run: npm test
-      - run: npx vsce package --no-dependencies
-      - name: VS Code Marketplace (Trusted Publishing)
-        if: inputs.marketplace
-        run: npx vsce publish --oidc --packagePath prconvoy-*.vsix
-      - name: Open VSX
-        # Runs even if the Marketplace step failed, so each store can go live on its own.
-        if: ${{ !cancelled() && inputs.openvsx }}
+        with: { node-version: 22 }
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with: { name: vsix }
+      - run: npx --no-install vsce publish --oidc --packagePath prconvoy-*.vsix
+
+  openvsx:
+    name: Open VSX
+    needs: build
+    if: inputs.openvsx
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with: { name: vsix }
+      - name: Publish
         env:
           OVSX_PAT: ${{ secrets.OVSX_PAT }}
         run: |
           if [ -z "$OVSX_PAT" ]; then echo "::error::The repository secret OVSX_PAT is not set"; exit 1; fi
-          publisher=$(node -p "require('./package.json').publisher")
-          # Creates the namespace the first time; an existing namespace is fine.
-          npx --yes ovsx@1.5.0 create-namespace "$publisher" -p "$OVSX_PAT" || echo "Namespace $publisher already exists or could not be created; publishing anyway"
-          npx --yes ovsx@1.5.0 publish prconvoy-*.vsix -p "$OVSX_PAT"
+          npx --no-install ovsx publish prconvoy-*.vsix
