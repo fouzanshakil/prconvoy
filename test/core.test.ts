@@ -1,3 +1,4 @@
+import { withoutEmails } from '../src/core/words';
 import { describe, expect, it } from 'vitest';
 import { relatedTo, suggestText, withRelated } from '../src/core/compose';
 import { approveBlocker, buildQueue, mergeBlocker, type Sighting } from '../src/core/queue';
@@ -103,6 +104,13 @@ describe('errors from GitHub', () => {
     const e = await gh.rest('GET', '/user?x=1').catch((x) => x) as Error;
     expect(e.message).toMatch(/Sign in to the account again/);
     expect(JSON.stringify([log, e, gh, String(e.stack)])).not.toContain('secret-token');
+  });
+});
+
+describe('the log', () => {
+  it('leaves out email addresses, and keeps the rest', () => {
+    expect(withoutEmails('contoso/ana.b@example.com on Azure DevOps GET /Site/_apis/git 200')).toBe('contoso/(email) on Azure DevOps GET /Site/_apis/git 200');
+    expect(withoutEmails('ana on GitLab GET /projects/a%2Fb 200')).toBe('ana on GitLab GET /projects/a%2Fb 200');
   });
 });
 

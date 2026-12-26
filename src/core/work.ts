@@ -1,5 +1,6 @@
 import { execFile } from 'child_process';
 import { promises as fs } from 'fs';
+import { tmpdir } from 'os';
 import * as path from 'path';
 import { type Commit, findProgram, parseLog, SAFE_CONFIG, safeEnv } from './git';
 import { hostName } from './hosts';
@@ -132,13 +133,33 @@ export async function pushBranch(repo: LocalRepo, branch: string, linked: { web:
   let r = await push([], writeEnv());
   if (!r.ok && NO_ACCESS.test(r.err)) {
     const url = (await read(repo, 'remote', 'get-url', '--push', '--', repo.headRemote)).out.trim();
-    if (isUnder(url, linked.web)) r = await push(['-c', 'credential.helper='], writeEnv(linked.gitEnv()));
+    if (isUnder(url, linked.web)) {
+      // Git hands its environment to hooks, and this push has a token in it. So the repo's own check runs first, without the token, and no hook runs after that.
+      await runPrePush(repo, branch, url);
+      const submodules = (await read(repo, 'config', '--get', 'push.recurseSubmodules')).out.trim().toLowerCase() === 'on-demand' ? ['-c', 'push.recurseSubmodules=check'] : [];
+      r = await push(['-c', 'credential.helper=', '-c', 'core.hooksPath=/dev/null', ...submodules], writeEnv(linked.gitEnv()));
+    }
   }
   if (r.ok) return;
   if (/non-fast-forward|fetch first|tip of your current branch is behind/i.test(r.err)) throw new Error(`The branch on ${host} has commits you don't have here. Pull them first, then try again.`);
   if (/without `?workflow`? scope/i.test(r.err)) throw new Error('GitHub needs an extra permission to change workflow files. Push this branch from your terminal, then come back.');
   if (NO_ACCESS.test(r.err)) throw new Error(`${host} did not accept the push to ${repo.head.owner}/${repo.head.name}. Check that git on this computer is signed in to an account that can push there.`);
   throw new Error(`The push did not go through. ${lastWords(r)}`);
+}
+
+/** Runs the repo's pre-push hook, if it has one, with what git itself would tell it. */
+async function runPrePush(repo: LocalRepo, branch: string, url: string): Promise<void> {
+  const oid = async (ref: string) => (await read(repo, 'rev-parse', '--verify', '--quiet', ref)).out.trim();
+  const ref = `refs/heads/${branch}`, mine = await oid(ref), theirs = await oid(`refs/remotes/${repo.headRemote}/${branch}`) || '0'.repeat(mine.length);
+  const dir = await fs.mkdtemp(path.join(tmpdir(), 'prconvoy-'));
+  try {
+    const refs = path.join(dir, 'refs');
+    await fs.writeFile(refs, `${ref} ${mine} ${ref} ${theirs}\n`);
+    const h = await run(repo.root, ['hook', 'run', '--ignore-missing', `--to-stdin=${refs}`, 'pre-push', '--', repo.headRemote, url], { env: writeEnv(), timeout: 600_000 });
+    if (h.ok) return;
+    if (/is not a git command/i.test(h.err)) throw new Error('This push needs git 2.36 or newer. Update git, or push this branch from your terminal, then come back.');
+    throw new Error(`The repo's pre-push check stopped the push. ${lastWords(h)}`);
+  } finally { await fs.rm(dir, { recursive: true, force: true }); }
 }
 
 /** Whether an https address is on this server, and in its folder if it lives in one. */

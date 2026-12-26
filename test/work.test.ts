@@ -1,9 +1,13 @@
+import { execFileSync, spawn } from 'node:child_process';
+import { createServer } from 'node:https';
+import type { AddressInfo } from 'node:net';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { countLines, comparePatch } from '../src/core/patches';
 import type { LocalRepo } from '../src/core/types';
+import { gitAuth } from '../src/hosts/http';
 import { branchNameProblem, commitFiles, commitsSince, pushBranch, readWork, startBranch } from '../src/core/work';
 import { git, makeRepo } from './repos.cjs';
 
@@ -48,6 +52,41 @@ describe('from changes to a pushed branch', () => {
     await expect(pushBranch(repo, 'main', linked)).rejects.toThrow(/Pull them first/);
     expect(git(far, 'rev-parse', 'main')).toBe(theirs);
   });
+  it('keeps the linked account\'s token away from the repo\'s hooks', async () => {
+    const dir = path.dirname(root), at = (f: string) => path.join(dir, f), auth = `Basic ${Buffer.from('x-access-token:made-up').toString('base64')}`;
+    execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=localhost', '-keyout', at('key'), '-out', at('cert')], { stdio: 'ignore' });
+    // Git's own web server, behind a sign-in.
+    const server = createServer({ key: readFileSync(at('key')), cert: readFileSync(at('cert')) }, (q, a) => {
+      if (q.headers.authorization !== auth) { a.writeHead(401, { 'www-authenticate': 'Basic realm="x"' }).end(); return; }
+      const u = new URL(q.url!, 'https://localhost');
+      const cgi = spawn('git', ['http-backend'], { env: { ...process.env, GIT_PROJECT_ROOT: dir, GIT_HTTP_EXPORT_ALL: '1', REMOTE_USER: 'ana', PATH_INFO: u.pathname, QUERY_STRING: u.search.slice(1), REQUEST_METHOD: q.method, CONTENT_TYPE: q.headers['content-type'] ?? '', HTTP_CONTENT_ENCODING: String(q.headers['content-encoding'] ?? ''), ...(q.headers['content-length'] ? { CONTENT_LENGTH: q.headers['content-length'] } : {}) } });
+      const out: Buffer[] = [];
+      q.pipe(cgi.stdin); cgi.stdin.on('error', () => {}); cgi.stdout.on('data', (d) => out.push(d));
+      cgi.on('close', () => {
+        const all = Buffer.concat(out), end = all.indexOf('\r\n\r\n');
+        const heads = Object.fromEntries(all.subarray(0, end).toString().split('\r\n').map((l) => [l.slice(0, l.indexOf(':')), l.slice(l.indexOf(':') + 2)]));
+        a.writeHead(Number.parseInt(heads.Status ?? '200', 10), heads).end(all.subarray(end + 4));
+      });
+    });
+    await new Promise<void>((r) => server.listen(0, 'localhost', r));
+    try {
+      const web = `https://localhost:${(server.address() as AddressInfo).port}`, account = { web, gitEnv: () => gitAuth(web, 'x-access-token', 'made-up') };
+      git(root, 'remote', 'set-url', 'origin', `${web}/far.git`);
+      git(root, 'config', 'http.sslVerify', 'false'); git(root, 'config', 'credential.helper', '');
+      const hooks = at('hooks'); mkdirSync(hooks); git(root, 'config', 'core.hooksPath', hooks);
+      const hook = (name: string, end: string) => writeFileSync(path.join(hooks, name), `#!/bin/sh\n{ echo "${name} $1"; cat; env; } >> "${at('seen')}"\n${end}\n`, { mode: 0o755 });
+      hook('reference-transaction', 'exit 0'); hook('pre-push', 'echo tests failed >&2; exit 1');
+      git(root, 'checkout', '-qb', 'feat/new'); git(root, 'commit', '-q', '--allow-empty', '-m', 'New');
+      await expect(pushBranch(repo, 'feat/new', account)).rejects.toThrow(/pre-push check stopped the push[\s\S]*tests failed/);
+      expect(() => git(far, 'rev-parse', '--verify', '-q', 'feat/new')).toThrow();
+      hook('pre-push', 'exit 0');
+      await pushBranch(repo, 'feat/new', account);
+      const oid = git(root, 'rev-parse', 'HEAD'), seen = readFileSync(at('seen'), 'utf8');
+      expect(git(far, 'rev-parse', 'feat/new')).toBe(oid);
+      expect(seen).toContain(`pre-push origin\nrefs/heads/feat/new ${oid} refs/heads/feat/new ${'0'.repeat(40)}`);
+      expect(seen).not.toContain(auth.slice(6));
+    } finally { server.closeAllConnections(); server.close(); }
+  }, 30_000);
   it('waits for a merge with conflicts to be finished', async () => {
     git(root, 'checkout', '-qb', 'other'); put('readme.md', 'one\n'); git(root, 'commit', '-qam', 'One');
     git(root, 'checkout', '-q', 'main'); put('readme.md', 'two\n'); git(root, 'commit', '-qam', 'Two');

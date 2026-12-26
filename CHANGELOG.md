@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.1
+
+Security fixes.
+
+- A specially written comment can no longer freeze the review panel
+- When PRConvoy pushes with a linked account's token, the repo's own git hooks can't see the token
+- Email addresses that serve as account names are left out of the log
+
 ## 0.5.0
 
 The first public release.
