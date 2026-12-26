@@ -7,16 +7,30 @@ interface Link { id: string; login: string; repo?: string }
 /** Versions before 0.3 knew only GitHub and kept its bare number. */
 const upgrade = (l: Link): Link => (typeof l.id === 'number' ? { ...l, id: `${GITHUB}:${l.id}` } : l);
 
+/** How long to trust this window's own changes over what the editor reports. */
+const SETTLED_MS = 10_000;
+
 /** What PRConvoy remembers on this computer. Holds no tokens, and is never written into a repo. */
 export class Memory {
+  /** This window's latest changes. See `get`. */
+  private readonly recent: { key: string; id: string; value: unknown; at: number }[] = [];
   constructor(private readonly state: vscode.Memento) {}
 
-  private get<T>(key: string): Record<string, T> { return this.state.get<Record<string, T>>(`prconvoy.${key}`, {}); }
+  /**
+   * The editor tells every window about a change a moment late. When two changes follow each other, news of the first
+   * can arrive after the second and briefly undo it, so this window's own latest changes are laid on top.
+   */
+  private get<T>(key: string): Record<string, T> {
+    const all = new Map(Object.entries(this.state.get<Record<string, T>>(`prconvoy.${key}`, {})));
+    for (const r of this.recent) if (r.key === key && Date.now() - r.at < SETTLED_MS) { all.delete(r.id); if (r.value !== undefined) all.set(r.id, r.value as T); }
+    return Object.fromEntries(all);
+  }
   private async set<T>(key: string, id: string, value: T | undefined, max = 2000): Promise<void> {
-    const { [id]: _old, ...rest } = this.get<T>(key);
-    const entries = Object.entries(rest);
-    if (value !== undefined) entries.push([id, value]);
-    await this.state.update(`prconvoy.${key}`, Object.fromEntries(entries.slice(-max)));
+    const now = Date.now(), keep = this.recent.filter((r) => now - r.at < SETTLED_MS && !(r.key === key && r.id === id));
+    this.recent.splice(0, this.recent.length, ...keep, { key, id, value, at: now });
+    // The editor saves all keys at once, so another key that was just undone has to be put back as well.
+    const keys = [...new Set(this.recent.map((r) => r.key))];
+    await Promise.all(keys.map((k) => this.state.update(`prconvoy.${k}`, Object.fromEntries(Object.entries(this.get(k)).slice(k === key ? -max : 0)))));
   }
 
   link(repo: string): Link | undefined { const l = this.get<Link>('links')[repo.toLowerCase()]; return l && upgrade(l); }

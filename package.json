@@ -324,13 +324,16 @@
     "package": "vsce package --no-dependencies"
   },
   "devDependencies": {
-    "@types/node": "^20.0.0",
+    "@types/node": "^22.20.8",
     "@types/vscode": "~1.95.0",
     "@vscode/test-electron": "^4.0.0",
     "@vscode/vsce": "^4.1.1",
-    "esbuild": "^0.25.0",
+    "esbuild": "^0.28.2",
     "lowlight": "^3.3.0",
     "typescript": "^5.6.0",
-    "vitest": "^3.0.0"
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "minimatch": "^11.0.26"
   }
 }

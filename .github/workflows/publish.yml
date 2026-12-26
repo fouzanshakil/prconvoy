@@ -46,5 +46,5 @@ jobs:
           if [ -z "$OVSX_PAT" ]; then echo "::error::The repository secret OVSX_PAT is not set"; exit 1; fi
           publisher=$(node -p "require('./package.json').publisher")
           # Creates the namespace the first time; an existing namespace is fine.
-          npx --yes ovsx create-namespace "$publisher" -p "$OVSX_PAT" || echo "Namespace $publisher already exists or could not be created; publishing anyway"
-          npx --yes ovsx publish prconvoy-*.vsix -p "$OVSX_PAT"
+          npx --yes ovsx@1.5.0 create-namespace "$publisher" -p "$OVSX_PAT" || echo "Namespace $publisher already exists or could not be created; publishing anyway"
+          npx --yes ovsx@1.5.0 publish prconvoy-*.vsix -p "$OVSX_PAT"

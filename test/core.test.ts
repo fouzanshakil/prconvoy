@@ -6,6 +6,7 @@ import { hostedRepo, parseRemote } from '../src/core/remote';
 import { suggestAccount } from '../src/core/suggest';
 import type { Account, PullRequest } from '../src/core/types';
 import { explain, GitHubClient } from '../src/github/client';
+import { Memory } from '../src/services/memory';
 
 const ana: Account = { id: 'github.com:101', host: 'github.com', login: 'ana', source: 'editor' };
 const studio: Account = { id: 'github.com:102', host: 'github.com', login: 'ana-studio', source: 'editor' };
@@ -102,5 +103,25 @@ describe('errors from GitHub', () => {
     const e = await gh.rest('GET', '/user?x=1').catch((x) => x) as Error;
     expect(e.message).toMatch(/Sign in to the account again/);
     expect(JSON.stringify([log, e, gh, String(e.stack)])).not.toContain('secret-token');
+  });
+});
+
+describe('what is remembered', () => {
+  it('survives late news from the editor that brings back an older state', async () => {
+    let all: Record<string, unknown> = {};
+    const state = { keys: () => Object.keys(all), get: (k: string, d?: unknown) => all[k] ?? d, update: async (k: string, v: unknown) => { all = { ...all, [k]: v }; } };
+    const memory = new Memory(state as never), repo = { host: 'github.com', owner: 'ana', name: 'blog' };
+    await memory.setSeen(pull({ id: 'a' }), 'one');
+    const old = all;
+    await memory.setSeen(pull({ id: 'b' }), 'two');
+    await memory.setLink(repo, { id: 'github.com:1', login: 'ana' });
+    all = old;
+    expect([memory.seen(pull({ id: 'a' })), memory.seen(pull({ id: 'b' })), memory.link('ana/blog')?.login]).toEqual(['one', 'two', 'ana']);
+    await memory.setLastBase(repo, 'main');
+    // What another window would now read from the editor.
+    const other = new Memory(state as never);
+    expect([other.seen(pull({ id: 'b' })), other.link('ana/blog')?.login, other.lastBase(repo)]).toEqual(['two', 'ana', 'main']);
+    await memory.setLink(repo, undefined);
+    expect(memory.link('ana/blog')).toBeUndefined();
   });
 });
