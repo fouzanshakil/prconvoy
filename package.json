@@ -1,0 +1,336 @@
+{
+  "name": "prconvoy",
+  "displayName": "PRConvoy",
+  "description": "One pull request queue for all your accounts. Open, review and merge across repos on GitHub, GitLab, Bitbucket and more, each under the right account.",
+  "version": "0.5.0",
+  "publisher": "fouzanshakil",
+  "license": "MIT",
+  "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#13263a",
+    "theme": "dark"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/fouzanshakil/prconvoy.git"
+  },
+  "bugs": {
+    "url": "https://github.com/fouzanshakil/prconvoy/issues"
+  },
+  "homepage": "https://github.com/fouzanshakil/prconvoy#readme",
+  "pricing": "Free",
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": [
+    "SCM Providers",
+    "Other"
+  ],
+  "keywords": [
+    "github",
+    "gitlab",
+    "bitbucket",
+    "azure devops",
+    "gitea",
+    "pull request",
+    "multi repo",
+    "multiple accounts",
+    "code review",
+    "merge"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "PRConvoy reads the git state of the repos in this window and acts on GitHub, GitLab, Bitbucket and other hosts with your accounts."
+    },
+    "virtualWorkspaces": {
+      "supported": false,
+      "description": "PRConvoy needs repos on disk."
+    }
+  },
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "prconvoy",
+          "title": "PRConvoy",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "prconvoy": [
+        {
+          "id": "prconvoy.queue",
+          "name": "Queue"
+        },
+        {
+          "id": "prconvoy.repos",
+          "name": "Repos in this window"
+        },
+        {
+          "id": "prconvoy.accounts",
+          "name": "Accounts"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "prconvoy.queue",
+        "contents": "Sign in to see the pull requests from all your accounts, on GitHub, GitLab, Bitbucket and more, in one list.\n[Add an account](command:prconvoy.addAccount)",
+        "when": "prconvoy.ready && !prconvoy.hasAccounts"
+      },
+      {
+        "view": "prconvoy.queue",
+        "contents": "No open pull requests need you, and none are open in your linked repos.\n[Refresh](command:prconvoy.refresh)",
+        "when": "prconvoy.ready && prconvoy.hasAccounts"
+      },
+      {
+        "view": "prconvoy.repos",
+        "contents": "No repos on a host that PRConvoy knows were found in this window. Open a folder that holds one. For your own server, add an account on it first.",
+        "when": "prconvoy.ready"
+      },
+      {
+        "view": "prconvoy.accounts",
+        "contents": "[Add an account](command:prconvoy.addAccount)",
+        "when": "prconvoy.ready"
+      }
+    ],
+    "commands": [
+      {
+        "command": "prconvoy.openPanel",
+        "title": "Open Pull Requests Together",
+        "category": "PRConvoy",
+        "icon": "$(git-pull-request-create)"
+      },
+      {
+        "command": "prconvoy.createPull",
+        "title": "Create a Pull Request from My Changes",
+        "category": "PRConvoy",
+        "icon": "$(add)"
+      },
+      {
+        "command": "prconvoy.groupByProject",
+        "title": "Group the Queue by Project Folder",
+        "category": "PRConvoy",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "prconvoy.ungroup",
+        "title": "Stop Grouping the Queue",
+        "category": "PRConvoy",
+        "icon": "$(list-flat)"
+      },
+      {
+        "command": "prconvoy.mergePanel",
+        "title": "Merge Pull Requests in Order",
+        "category": "PRConvoy",
+        "icon": "$(git-merge)"
+      },
+      {
+        "command": "prconvoy.refresh",
+        "title": "Refresh",
+        "category": "PRConvoy",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "prconvoy.addAccount",
+        "title": "Add an Account",
+        "category": "PRConvoy",
+        "icon": "$(add)"
+      },
+      {
+        "command": "prconvoy.addToken",
+        "title": "Add an Account with an Access Token",
+        "category": "PRConvoy",
+        "icon": "$(key)"
+      },
+      {
+        "command": "prconvoy.removeToken",
+        "title": "Remove This Access Token",
+        "category": "PRConvoy",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "prconvoy.allowAccount",
+        "title": "Allow PRConvoy to Use This Account",
+        "category": "PRConvoy"
+      },
+      {
+        "command": "prconvoy.linkRepo",
+        "title": "Choose the Account for This Repo",
+        "category": "PRConvoy",
+        "icon": "$(link)"
+      },
+      {
+        "command": "prconvoy.unlinkRepo",
+        "title": "Unlink the Account",
+        "category": "PRConvoy"
+      },
+      {
+        "command": "prconvoy.review",
+        "title": "Review Pull Request",
+        "category": "PRConvoy"
+      },
+      {
+        "command": "prconvoy.openOnGitHub",
+        "title": "Open in the Browser",
+        "category": "PRConvoy",
+        "icon": "$(link-external)"
+      },
+      {
+        "command": "prconvoy.showLog",
+        "title": "Show Log",
+        "category": "PRConvoy"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "prconvoy.createPull",
+          "when": "view == prconvoy.queue",
+          "group": "navigation@1"
+        },
+        {
+          "command": "prconvoy.groupByProject",
+          "when": "view == prconvoy.queue && !config.prconvoy.groupByProject",
+          "group": "navigation@2"
+        },
+        {
+          "command": "prconvoy.ungroup",
+          "when": "view == prconvoy.queue && config.prconvoy.groupByProject",
+          "group": "navigation@2"
+        },
+        {
+          "command": "prconvoy.openPanel",
+          "when": "view == prconvoy.queue",
+          "group": "navigation@3"
+        },
+        {
+          "command": "prconvoy.mergePanel",
+          "when": "view == prconvoy.queue",
+          "group": "navigation@4"
+        },
+        {
+          "command": "prconvoy.refresh",
+          "when": "view == prconvoy.queue",
+          "group": "navigation@5"
+        },
+        {
+          "command": "prconvoy.addAccount",
+          "when": "view == prconvoy.accounts",
+          "group": "navigation@1"
+        },
+        {
+          "command": "prconvoy.addToken",
+          "when": "view == prconvoy.accounts",
+          "group": "1_token"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "prconvoy.createPull",
+          "when": "view == prconvoy.repos && viewItem =~ /^repo/",
+          "group": "inline@1"
+        },
+        {
+          "command": "prconvoy.linkRepo",
+          "when": "view == prconvoy.repos && viewItem =~ /^repo/",
+          "group": "inline@2"
+        },
+        {
+          "command": "prconvoy.unlinkRepo",
+          "when": "view == prconvoy.repos && viewItem == repo.linked",
+          "group": "1_link"
+        },
+        {
+          "command": "prconvoy.removeToken",
+          "when": "view == prconvoy.accounts && viewItem == account.token",
+          "group": "inline"
+        },
+        {
+          "command": "prconvoy.openOnGitHub",
+          "when": "view == prconvoy.queue && viewItem == pr",
+          "group": "inline"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "prconvoy.removeToken",
+          "when": "false"
+        },
+        {
+          "command": "prconvoy.allowAccount",
+          "when": "false"
+        },
+        {
+          "command": "prconvoy.linkRepo",
+          "when": "false"
+        },
+        {
+          "command": "prconvoy.unlinkRepo",
+          "when": "false"
+        },
+        {
+          "command": "prconvoy.review",
+          "when": "false"
+        },
+        {
+          "command": "prconvoy.openOnGitHub",
+          "when": "false"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "PRConvoy",
+      "properties": {
+        "prconvoy.refreshMinutes": {
+          "type": "number",
+          "default": 5,
+          "minimum": 0,
+          "markdownDescription": "How often to refresh the queue while the window is focused, in minutes. `0` turns it off."
+        },
+        "prconvoy.repoSearchDepth": {
+          "type": "number",
+          "default": 8,
+          "minimum": 0,
+          "maximum": 12,
+          "description": "How many folder levels below each workspace folder to look for repos. Dot-folders and linked folders are included."
+        },
+        "prconvoy.draftByDefault": {
+          "type": "boolean",
+          "default": false,
+          "description": "Open new pull requests as drafts unless you change it in the panel."
+        },
+        "prconvoy.groupByProject": {
+          "type": "boolean",
+          "default": false,
+          "description": "Split each part of the queue by project folder."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "npm run typecheck && node esbuild.mjs",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p src/webview/client",
+    "watch": "node esbuild.mjs --watch",
+    "test": "vitest run",
+    "vscode:prepublish": "node esbuild.mjs --production",
+    "test:smoke": "node test/smoke/run.mjs",
+    "package": "vsce package --no-dependencies"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "~1.95.0",
+    "@vscode/test-electron": "^4.0.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.25.0",
+    "lowlight": "^3.3.0",
+    "typescript": "^5.6.0",
+    "vitest": "^3.0.0"
+  }
+}
